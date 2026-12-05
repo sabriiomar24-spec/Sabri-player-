@@ -15,10 +15,13 @@ jobs:
       - uses: android-actions/setup-android@v3
       - name: Unzip project
         run: |
-          test -f SABRIPlayer-AdMob.zip || { echo "SABRIPlayer-AdMob.zip not found in repo root"; exit 1; }
+          test -f SABRIPlayer-AndroidStudio.zip || { echo "SABRIPlayer-AndroidStudio.zip not found in repo root"; ls; exit 1; }
           mkdir -p /tmp/proj
-          unzip -q SABRIPlayer-AdMob.zip -d /tmp/proj
-          ls /tmp/proj/SABRIPlayer
+          unzip -q SABRIPlayer-AndroidStudio.zip -d /tmp/proj
+          echo "--- gradle wrapper version ---"
+          grep distributionUrl /tmp/proj/SABRIPlayer/gradle/wrapper/gradle-wrapper.properties
+          echo "--- kotlin / agp ---"
+          grep -n "version \"" /tmp/proj/SABRIPlayer/build.gradle.kts
       - name: Build
         working-directory: /tmp/proj/SABRIPlayer
         run: |

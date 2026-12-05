@@ -1,48 +1,30 @@
-
-name: Build SABRI Player APK
-
+name: Build debug APK
 on:
   workflow_dispatch:
   push:
-    paths:
-      - 'SABRIPlayer-AndroidStudio.zip'
-      - '.github/workflows/build.yml'
-
+    branches: [ main ]
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Get project
-        uses: actions/checkout@v4
-
-      - name: Set up Java
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '17'
-
-      - name: Install Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-
-      - name: Extract Android project
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+      - name: Unzip project
         run: |
-          mkdir project
-          unzip -q SABRIPlayer-AndroidStudio.zip -d project
-
-      - name: Build APK
+          test -f SABRIPlayer-AdMob.zip || { echo "SABRIPlayer-AdMob.zip not found in repo root"; exit 1; }
+          mkdir -p /tmp/proj
+          unzip -q SABRIPlayer-AdMob.zip -d /tmp/proj
+          ls /tmp/proj/SABRIPlayer
+      - name: Build
+        working-directory: /tmp/proj/SABRIPlayer
         run: |
-          PROJECT_DIR=$(dirname "$(find project -name settings.gradle -o -name settings.gradle.kts | head -n 1)")
-          if [ -z "$PROJECT_DIR" ]; then
-            PROJECT_DIR=$(dirname "$(find project -name build.gradle -o -name build.gradle.kts | head -n 1)")
-          fi
-          gradle -p "$PROJECT_DIR" assembleDebug
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+          chmod +x ./gradlew
+          ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
         with:
-          name: SABRI-Player-APK
-          path: project/**/build/outputs/apk/debug/*.apk
-          
+          name: SABRIPlayer-debug-apk
+          path: /tmp/proj/SABRIPlayer/app/build/outputs/apk/debug/app-debug.apk

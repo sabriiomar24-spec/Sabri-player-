@@ -49,18 +49,44 @@ jobs:
           echo "Project directory: $DIR"
           echo "dir=$DIR" >> "$GITHUB_OUTPUT"
 
-      # Start.io SDK 5.5.x needs compileSdk 36, which needs AGP 8.9.1+ and Gradle 8.11.1+.
+      # Start.io SDK 5.5.x needs: compileSdk 36 + AGP 8.9.1 + Gradle 8.11.1 + Kotlin 2.2.
       # These edits are safe to repeat: they do nothing if the project already has them.
       - name: Apply compatibility fixes
         working-directory: ${{ steps.proj.outputs.dir }}
         run: |
           set -e
-          sed -i 's/compileSdk = 35/compileSdk = 36/' app/build.gradle.kts
-          sed -i 's/id("com.android.application") version "8.7.3"/id("com.android.application") version "8.9.1"/' build.gradle.kts
-          sed -i 's#gradle-8.9-bin.zip#gradle-8.11.1-bin.zip#' gradle/wrapper/gradle-wrapper.properties
-          sed -i 's#com.startapp:inapp-sdk:5.+#com.startapp:inapp-sdk:5.5.2#' app/build.gradle.kts
+          python3 - << 'PY'
+          import re
+
+          def edit(path, fn):
+              s = open(path, encoding="utf-8").read()
+              open(path, "w", encoding="utf-8").write(fn(s))
+
+          def root(s):
+              s = s.replace('id("com.android.application") version "8.7.3"', 'id("com.android.application") version "8.9.1"')
+              s = s.replace('id("org.jetbrains.kotlin.android") version "2.0.21"', 'id("org.jetbrains.kotlin.android") version "2.2.20"')
+              return s
+          edit("build.gradle.kts", root)
+
+          def app(s):
+              s = s.replace("compileSdk = 35", "compileSdk = 36")
+              s = s.replace("com.startapp:inapp-sdk:5.+", "com.startapp:inapp-sdk:5.5.2")
+              s = re.sub(r'\n[ \t]*kotlinOptions\s*\{[^}]*\}[ \t]*\n', '\n', s)
+              if "compilerOptions" not in s:
+                  s = s.replace("\ndependencies {", "\nkotlin {\n    compilerOptions {\n        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)\n    }\n}\n\ndependencies {", 1)
+              return s
+          edit("app/build.gradle.kts", app)
+
+          edit("gradle/wrapper/gradle-wrapper.properties", lambda s: s.replace("gradle-8.9-bin.zip", "gradle-8.11.1-bin.zip"))
+
+          def act(s):
+              if "StartAppAd.disableSplash()" not in s:
+                  s = s.replace("StartAppSDK.setTestAdsEnabled(USE_TEST_ADS)", "StartAppAd.disableSplash()\n        StartAppSDK.setTestAdsEnabled(USE_TEST_ADS)", 1)
+              return s
+          edit("app/src/main/java/com/sabri/player/PlayerActivity.kt", act)
+          PY
           grep -n "compileSdk\|inapp-sdk" app/build.gradle.kts
-          grep -n "com.android.application" build.gradle.kts
+          grep -n "version" build.gradle.kts
           grep -n "distributionUrl" gradle/wrapper/gradle-wrapper.properties
 
       - name: Set up JDK 17

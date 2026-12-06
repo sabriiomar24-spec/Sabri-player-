@@ -22,12 +22,10 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
-        with:
-          packages: ''
 
       - name: Extract Android project
         run: |
-          unzip -q SABRIPlayer-AndroidStudio.zip -d extracted
+          unzip -q SABRIPlayer-StartIO-Integrated.zip -d extracted
           PROJECT_DIR=$(find extracted -name gradlew -type f -printf '%h\n' | head -n 1)
           if [ -z "$PROJECT_DIR" ]; then
             echo "ERROR: gradlew not found in ZIP"

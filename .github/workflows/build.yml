@@ -65,7 +65,17 @@ jobs:
       # ---------- Debug APK (installable right away) ----------
       - name: Build debug APK
         working-directory: ${{ steps.proj.outputs.dir }}
-        run: ./gradlew assembleDebug --stacktrace
+        run: |
+          set +e
+          ./gradlew assembleDebug --console=plain 2>&1 | tee build.log
+          STATUS=${PIPESTATUS[0]}
+          if [ "$STATUS" -ne 0 ]; then
+            echo ""
+            echo "################ ERROR SUMMARY (send me this part) ################"
+            grep -n -E "^e: |What went wrong|Could not (resolve|find|get)|Unresolved reference|error:|FAILURE:" -A4 build.log | head -80
+            echo "###################################################################"
+          fi
+          exit "$STATUS"
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4

@@ -1,4 +1,3 @@
-
 name: Build SABRI Player Start.io APK
 
 on:
@@ -23,11 +22,17 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: ''
 
       - name: Extract Android project
         run: |
           unzip -q SABRIPlayer-AndroidStudio.zip -d extracted
           PROJECT_DIR=$(find extracted -name gradlew -type f -printf '%h\n' | head -n 1)
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "ERROR: gradlew not found in ZIP"
+            exit 1
+          fi
           echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
           chmod +x "$PROJECT_DIR/gradlew"
 

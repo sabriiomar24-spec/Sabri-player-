@@ -15,6 +15,40 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # Works in both cases:
+      #  1) the project files are in the repo (gradlew at the root or in a folder)
+      #  2) you uploaded the project as a single .zip file: it is unzipped here
+      - name: Locate project (unzip if needed)
+        id: proj
+        run: |
+          set -e
+          if [ -f gradlew ]; then
+            DIR=.
+          else
+            FOUND=$(find . -name gradlew -type f -not -path "./project-unzipped/*" | head -n 1)
+            if [ -n "$FOUND" ]; then
+              DIR=$(dirname "$FOUND")
+            else
+              COUNT=$(ls -1 *.zip 2>/dev/null | wc -l)
+              if [ "$COUNT" -eq 0 ]; then
+                echo "No gradlew and no .zip file found in the repository."; exit 1
+              fi
+              if [ "$COUNT" -gt 1 ]; then
+                echo "More than one .zip file found. Keep only one project zip in the repository."; ls -1 *.zip; exit 1
+              fi
+              ZIP=$(ls -1 *.zip)
+              echo "Unzipping $ZIP"
+              unzip -q "$ZIP" -d project-unzipped
+              FOUND=$(find project-unzipped -name gradlew -type f | head -n 1)
+              if [ -z "$FOUND" ]; then
+                echo "gradlew not found inside $ZIP"; exit 1
+              fi
+              DIR=$(dirname "$FOUND")
+            fi
+          fi
+          echo "Project directory: $DIR"
+          echo "dir=$DIR" >> "$GITHUB_OUTPUT"
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -25,17 +59,19 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Make gradlew executable
+        working-directory: ${{ steps.proj.outputs.dir }}
         run: chmod +x ./gradlew
 
-      # ---------- Debug APK (installable right away, shows Start.io TEST ads) ----------
+      # ---------- Debug APK (installable right away) ----------
       - name: Build debug APK
+        working-directory: ${{ steps.proj.outputs.dir }}
         run: ./gradlew assembleDebug --stacktrace
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: SABRIPlayer-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ steps.proj.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk
 
       # ---------- Signed release (only runs if you added the 4 secrets) ----------
       - name: Check signing secrets
@@ -52,10 +88,12 @@ jobs:
 
       - name: Build release APK and AAB
         if: steps.signing.outputs.enabled == 'true'
+        working-directory: ${{ steps.proj.outputs.dir }}
         run: ./gradlew assembleRelease bundleRelease --stacktrace
 
       - name: Sign release APK and AAB
         if: steps.signing.outputs.enabled == 'true'
+        working-directory: ${{ steps.proj.outputs.dir }}
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -93,4 +131,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: SABRIPlayer-release
-          path: signed/
+          path: ${{ steps.proj.outputs.dir }}/signed/
